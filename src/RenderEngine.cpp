@@ -20,9 +20,10 @@ static constexpr int   TICK_LEN           = 16;   // bearing tick length inward 
 static constexpr int   TICK_WIDTH         = 3;    // bearing tick width (parallel lines, odd)
 static constexpr int   TRAIL_DOT_R        = 3;    // trail step dot radius (px)
 static constexpr int   LINE_HALF_WIDTH    = 1;    // half-width for crosshair/sweep lines (±px)
-static constexpr int   TRAIL_DASH_STEP     = 7;    // px between dot centres along each radial
 static constexpr int   TRAIL_DASH_START    = 6;    // px from centre before first dot (avoids clutter)
-static constexpr int   TRAIL_DASH_JITTER   = 3;    // max random start-offset for dot rows (px)
+static constexpr int   TRAIL_DASH_STEP_MIN = 5;    // min dot spacing per radial (px)
+static constexpr int   TRAIL_DASH_STEP_MAX = 10;   // max dot spacing per radial (px)
+static constexpr int   TRAIL_DOT_SKIP_PROB = 25;   // % chance any individual dot is omitted
 static constexpr float TRAIL_TAIL_MIN_FRAC = 0.5f; // tail-end lines reach this fraction of full radius
 
 // ── Public ────────────────────────────────────────────────────────────────────
@@ -90,10 +91,12 @@ void RenderEngine::drawSweepLine(float angleDeg, uint32_t color,
         // This breaks the perfect-triangle outline of the sweep wedge.
         int lineR = (int)(r * (TRAIL_TAIL_MIN_FRAC + (1.0f - TRAIL_TAIL_MIN_FRAC) * t));
 
-        // Place dots at regular intervals along the radial.
-        // Small random start offset breaks comb-like alignment between adjacent lines.
-        int startR = TRAIL_DASH_START + (rand() % TRAIL_DASH_JITTER);
-        for (int rr = startR; rr <= lineR; rr += TRAIL_DASH_STEP) {
+        // Each radial gets its own random step size — different periodicities between
+        // adjacent lines prevent comb-pattern alignment regardless of start offset.
+        int step   = TRAIL_DASH_STEP_MIN + (rand() % (TRAIL_DASH_STEP_MAX - TRAIL_DASH_STEP_MIN + 1));
+        int startR = TRAIL_DASH_START + (rand() % step);
+        for (int rr = startR; rr <= lineR; rr += step) {
+            if (rand() % 100 < TRAIL_DOT_SKIP_PROB) continue;  // random gap for organic texture
             int px = cx + (int)(rr * s);
             int py = cy - (int)(rr * c);
             spr.fillCircle(px, py, dotR, col);
