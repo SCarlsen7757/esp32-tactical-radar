@@ -71,20 +71,29 @@ Every display mode implements this interface:
 ```cpp
 class IRadarMode {
 public:
-    virtual void begin() = 0;
+    virtual void begin() = 0;                           // called when mode becomes active
+    virtual void end() {}                               // called when mode becomes inactive (default: no-op)
     virtual void update(unsigned long nowMs) = 0;
     virtual void draw(RenderEngine& gfx) = 0;
     virtual void onDataReady(const JsonDocument& doc) = 0;
     virtual const char* name() const = 0;
+    virtual bool isAvailable() const { return true; }  // return false if required credentials are missing
+    bool isActive() const;                              // managed by ModeController
+    void setActive(bool active);                        // called by ModeController only
     virtual ~IRadarMode() = default;
 };
 ```
 
-- `begin()` — called once when the mode becomes active; reset state, start timers
+- `begin()` — called once when the mode becomes active; reset state, start timers,
+  allocate any large (PSRAM) buffers
+- `end()` — called when mode becomes inactive; free PSRAM buffers allocated in `begin()`
 - `update(nowMs)` — called every loop tick; advance animation state (no drawing here)
-- `draw(gfx)` — render current frame to the sprite buffer via `RenderEngine`
+- `draw(gfx)` — render current frame to the sprite buffer via `RenderEngine`;
+  must call `canvas().fillScreen()` at the start
 - `onDataReady(doc)` — called by `DataFetcher` (Core 0) when fresh JSON arrives; copy
   only what the mode needs into its own fixed-size buffer; **do not store the JsonDocument**
+- `isAvailable()` — `ModeController` skips modes that return `false` (e.g. missing API key)
+- `isActive()` / `setActive()` — `DataFetcher` skips HTTP fetches for inactive modes
 
 #### `ModeController`
 
@@ -126,14 +135,15 @@ Runs on Core 0. Each mode registers a fetch descriptor (URL, polling interval).
 
 ```cpp
 struct FetchDescriptor {
-    const char* url;
+    char          url[256];       // full URL including query parameters
     unsigned long intervalMs;
     IRadarMode*   target;
+    unsigned long _lastFetchMs;   // internal — tracks last successful fetch time
 };
 
 class DataFetcher {
 public:
-    void addFetch(FetchDescriptor desc);
+    void addFetch(const char* url, unsigned long intervalMs, IRadarMode* target);
     void begin();   // spawns Core 0 task
 };
 ```
@@ -155,14 +165,32 @@ struct Config {
 
 ---
 
-## Display modes (v1 scope)
+## Display modes
 
-| Mode | Data source | Poll interval | Accent palette |
-|---|---|---|---|
-| **Weather** | Open-Meteo forecast API | 5–10 min | Light blue (light rain) → deep blue → red (intense rain) |
-| **Air** | TBD (OpenSky or similar) | 30 s | Green phosphor on black |
-| **Marine** | TBD (AIS or similar) | 60 s | Amber/orange on dark navy |
-| **Satellite** | TBD (N2YO or Celestrak) | 30 s | Purple/white on black |
+| Mode | Status | Data source | Poll interval | Accent palette |
+|---|---|---|---|---|
+| **Weather** | ✅ Implemented | Rain Viewer public API (Doppler radar tiles) | 5 min | Light blue (light rain) → deep blue → red (intense rain) |
+| **Air** | 🗺️ Roadmap | TBD (OpenSky or similar) | 30 s | Green phosphor on black |
+| **Marine** | 🗺️ Roadmap | TBD (AIS or similar) | 60 s | Amber/orange on dark navy |
+| **Satellite** | 🗺️ Roadmap | TBD (N2YO or Celestrak) | 30 s | Purple/white on black |
+
+### Weather mode — Rain Viewer API
+
+The Weather mode is a **Doppler radar display**, not a forecast widget. It fetches live
+composite radar imagery from the [Rain Viewer public API](https://www.rainviewer.com/api.html):
+
+1. **Metadata request** — `GET https://api.rainviewer.com/public/weather-maps.json`
+   returns a list of available radar-frame timestamps and a host base URL.
+2. **Tile request** — a 256×256 PNG tile is fetched for the current location at zoom 6
+   using slippy-map coordinates:
+   `GET {host}/v2/radar/{timestamp}/256/{zoom}/{tileX}/{tileY}/2/1_1.png`
+3. The PNG is decoded and drawn centered on the 240×240 display, with range rings and
+   a thin sweep line overlaid.
+4. No API key is required for Rain Viewer.
+
+`WeatherMode::buildUrl()` builds the metadata URL; `onDataReady()` parses the JSON
+and stores the latest tile URL. The DataFetcher then fetches the PNG binary separately
+and delivers it via a second `onDataReady()` call (raw bytes, not JSON).
 
 ---
 
@@ -232,13 +260,14 @@ radar-display/
 │   ├── ModeController.cpp / .h
 │   ├── DataFetcher.cpp / .h
 │   ├── IRadarMode.h           # interface only, no .cpp
+│   ├── IService.h             # interface for optional peripheral services (LEDs, WebServer, etc.)
 │   └── modes/
-│       ├── WeatherMode.cpp / .h
-│       ├── AirMode.cpp / .h
-│       ├── MarineMode.cpp / .h
-│       └── SatelliteMode.cpp / .h
+│       ├── WeatherMode.cpp / .h   # ✅ implemented — Rain Viewer Doppler radar
+│       ├── AirMode.cpp / .h       # 🗺️ roadmap — stub only
+│       ├── MarineMode.cpp / .h    # 🗺️ roadmap — stub only
+│       └── SatelliteMode.cpp / .h # 🗺️ roadmap — stub only
 ├── include/
-│   └── display_config.h       # DISPLAY_WIDTH, DISPLAY_HEIGHT, pin defines
+│   └── display_config.h       # DISPLAY_WIDTH, DISPLAY_HEIGHT, LovyanGFX board config
 ├── data/
 │   └── config.json            # uploaded to LittleFS, not committed (add to .gitignore)
 └── platformio.ini
