@@ -15,6 +15,7 @@ void ModeController::begin() {
     for (int i = 0; i < _count; i++) {
         if (_modes[i]->isAvailable()) {
             _activeIdx = i;
+            _modes[_activeIdx]->setActive(true);
             _modes[_activeIdx]->begin();
             Serial.printf("[ModeCtrl] Active: %s\n", _modes[_activeIdx]->name());
             return;
@@ -29,7 +30,10 @@ void ModeController::switchToNext() {
     for (int i = 1; i <= _count; i++) {
         int candidate = (_activeIdx + i) % _count;
         if (_modes[candidate]->isAvailable()) {
+            _modes[_activeIdx]->setActive(false);
+            _modes[_activeIdx]->end();
             _activeIdx = candidate;
+            _modes[_activeIdx]->setActive(true);
             _modes[_activeIdx]->begin();
             Serial.printf("[ModeCtrl] Switched to: %s\n", _modes[_activeIdx]->name());
             return;

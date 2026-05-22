@@ -45,9 +45,9 @@ private:
 
     // Colour palette — green phosphor
     static constexpr uint32_t COLOR_PRIMARY  = 0x00FF41;
-    static constexpr uint32_t COLOR_DIM      = 0x003300;
-    static constexpr uint32_t COLOR_BG       = 0x000500;
-    static constexpr uint32_t COLOR_GRID     = 0x001200;
+    static constexpr uint32_t COLOR_DIM      = 0x005000;
+    static constexpr uint32_t COLOR_BG       = 0x000000;
+    static constexpr uint32_t COLOR_GRID     = 0x006820;
     static constexpr uint32_t COLOR_ALERT    = 0xFFFF00;
 
     void _drawTargets(RenderEngine& gfx);

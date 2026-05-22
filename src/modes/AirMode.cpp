@@ -46,7 +46,7 @@ void AirMode::draw(RenderEngine& gfx) {
 
     gfx.drawRadarGrid(COLOR_GRID);
     _drawTargets(gfx);
-    gfx.drawSweepLine(_sweepAngle, COLOR_PRIMARY, 80.0f);
+    gfx.drawSweepLine(_sweepAngle, COLOR_PRIMARY, 120.0f);
     gfx.drawRadarRing(COLOR_DIM);
 }
 

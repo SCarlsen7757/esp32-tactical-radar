@@ -10,7 +10,12 @@ class RenderEngine;
 class IRadarMode {
 public:
     // Called once when this mode becomes active. Reset state, timers, etc.
+    // Allocate any large (PSRAM) buffers here.
     virtual void begin() = 0;
+
+    // Called once when this mode becomes inactive (another mode is selected).
+    // Free any PSRAM buffers allocated in begin(). Default: no-op.
+    virtual void end() {}
 
     // Called every loop tick on Core 1. Advance animation state only — no drawing.
     virtual void update(unsigned long nowMs) = 0;
@@ -31,5 +36,15 @@ public:
     // ModeController will skip unavailable modes when switching.
     virtual bool isAvailable() const { return true; }
 
+    // Returns true when this mode is the active (displayed) mode.
+    // DataFetcher skips HTTP fetches for inactive modes.
+    bool isActive() const { return _isActive; }
+
+    // Called by ModeController only. Do not call directly.
+    void setActive(bool active) { _isActive = active; }
+
     virtual ~IRadarMode() = default;
+
+private:
+    bool _isActive = false;
 };

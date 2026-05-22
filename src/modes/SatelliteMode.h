@@ -46,9 +46,9 @@ private:
 
     // Colour palette — purple/white
     static constexpr uint32_t COLOR_PRIMARY  = 0xCC88FF;
-    static constexpr uint32_t COLOR_DIM      = 0x220033;
-    static constexpr uint32_t COLOR_BG       = 0x020005;
-    static constexpr uint32_t COLOR_GRID     = 0x0A0015;
+    static constexpr uint32_t COLOR_DIM      = 0x440066;
+    static constexpr uint32_t COLOR_BG       = 0x000000;
+    static constexpr uint32_t COLOR_GRID     = 0x500080;
     static constexpr uint32_t COLOR_ALERT    = 0xFFFFFF;
 
     void _drawTargets(RenderEngine& gfx);

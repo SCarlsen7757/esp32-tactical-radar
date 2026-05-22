@@ -7,29 +7,44 @@
 #include "RenderEngine.h"
 #include "ModeController.h"
 #include "DataFetcher.h"
+
+#ifdef ENABLE_WEATHER_MODE
 #include "modes/WeatherMode.h"
+#endif
+#ifdef ENABLE_AIR_MODE
 #include "modes/AirMode.h"
+#endif
+#ifdef ENABLE_MARINE_MODE
 #include "modes/MarineMode.h"
+#endif
+#ifdef ENABLE_SATELLITE_MODE
 #include "modes/SatelliteMode.h"
+#endif
 
 // ── Static storage for mode objects ─────────────────────────────────────────
 // Modes are constructed with placement-new in setup() after config is loaded,
 // so the correct lat/lon is available. No heap is used for these objects.
-static alignas(WeatherMode)   uint8_t _wmStorage[sizeof(WeatherMode)];
-static alignas(AirMode)       uint8_t _amStorage[sizeof(AirMode)];
-static alignas(MarineMode)    uint8_t _mmStorage[sizeof(MarineMode)];
+#ifdef ENABLE_WEATHER_MODE
+static alignas(WeatherMode) uint8_t _wmStorage[sizeof(WeatherMode)];
+static WeatherMode* weatherMode = nullptr;
+#endif
+#ifdef ENABLE_AIR_MODE
+static alignas(AirMode) uint8_t _amStorage[sizeof(AirMode)];
+static AirMode* airMode = nullptr;
+#endif
+#ifdef ENABLE_MARINE_MODE
+static alignas(MarineMode) uint8_t _mmStorage[sizeof(MarineMode)];
+static MarineMode* marineMode = nullptr;
+#endif
+#ifdef ENABLE_SATELLITE_MODE
 static alignas(SatelliteMode) uint8_t _smStorage[sizeof(SatelliteMode)];
+static SatelliteMode* satelliteMode = nullptr;
+#endif
 
 // Core singletons — plain static instances (no PSRAM needed for these).
 static RenderEngine   renderEngine;
 static ModeController modeController;
 static DataFetcher    dataFetcher;
-
-// Mode pointers — set in setup().
-static WeatherMode*   weatherMode   = nullptr;
-static AirMode*       airMode       = nullptr;
-static MarineMode*    marineMode    = nullptr;
-static SatelliteMode* satelliteMode = nullptr;
 
 // ── Auto-switch timer ────────────────────────────────────────────────────────
 static constexpr unsigned long MODE_SWITCH_INTERVAL_MS = 60UL * 1000;  // 60 s
@@ -81,41 +96,65 @@ void setup() {
     renderEngine.begin();
 
     // 3. Construct mode objects with the loaded location
-    weatherMode   = new (_wmStorage) WeatherMode  (appConfig.locationLat, appConfig.locationLon);
-    airMode       = new (_amStorage) AirMode       (appConfig.locationLat, appConfig.locationLon);
-    marineMode    = new (_mmStorage) MarineMode    (appConfig.locationLat, appConfig.locationLon, appConfig.aishubUsername);
-    satelliteMode = new (_smStorage) SatelliteMode (appConfig.locationLat, appConfig.locationLon, appConfig.apiKeyN2yo);
+#ifdef ENABLE_WEATHER_MODE
+    weatherMode = new (_wmStorage) WeatherMode(appConfig.locationLat, appConfig.locationLon);
+#endif
+#ifdef ENABLE_AIR_MODE
+    airMode = new (_amStorage) AirMode(appConfig.locationLat, appConfig.locationLon);
+#endif
+#ifdef ENABLE_MARINE_MODE
+    marineMode = new (_mmStorage) MarineMode(appConfig.locationLat, appConfig.locationLon, appConfig.aishubUsername);
+#endif
+#ifdef ENABLE_SATELLITE_MODE
+    satelliteMode = new (_smStorage) SatelliteMode(appConfig.locationLat, appConfig.locationLon, appConfig.apiKeyN2yo);
+#endif
 
     // 4. Register modes (first registered = default on boot)
+#ifdef ENABLE_WEATHER_MODE
     modeController.addMode(weatherMode);
+#endif
+#ifdef ENABLE_AIR_MODE
     modeController.addMode(airMode);
+#endif
+#ifdef ENABLE_MARINE_MODE
     modeController.addMode(marineMode);
+#endif
+#ifdef ENABLE_SATELLITE_MODE
     modeController.addMode(satelliteMode);
+#endif
     modeController.begin();
 
     // 5. Build fetch URLs and register with DataFetcher
     {
         char url[256];
 
+#ifdef ENABLE_WEATHER_MODE
         WeatherMode::buildUrl(appConfig.locationLat, appConfig.locationLon,
                               url, sizeof(url));
         dataFetcher.addFetch(url, 5UL * 60 * 1000, weatherMode);   // 5 min
+#endif
 
+#ifdef ENABLE_AIR_MODE
         AirMode::buildUrl(appConfig.locationLat, appConfig.locationLon,
                           url, sizeof(url));
         dataFetcher.addFetch(url, 30UL * 1000, airMode);            // 30 s
+#endif
 
+#ifdef ENABLE_MARINE_MODE
         if (marineMode->isAvailable()) {
             MarineMode::buildUrl(appConfig.locationLat, appConfig.locationLon,
                                  appConfig.aishubUsername, url, sizeof(url));
             dataFetcher.addFetch(url, 60UL * 1000, marineMode);     // 60 s
         }
+#endif
 
+#ifdef ENABLE_SATELLITE_MODE
         if (satelliteMode->isAvailable()) {
             SatelliteMode::buildUrl(appConfig.locationLat, appConfig.locationLon,
                                     appConfig.apiKeyN2yo, url, sizeof(url));
             dataFetcher.addFetch(url, 30UL * 1000, satelliteMode);  // 30 s
         }
+#endif
     }
 
     // 6. Connect WiFi (non-blocking failure — device renders without data)
@@ -150,6 +189,9 @@ void loop() {
     if (mode) {
         mode->update(frameStart);
         mode->draw(renderEngine);
+        if (WiFi.status() != WL_CONNECTED) {
+            renderEngine.drawWifiOverlay(appConfig.wifiSsid);
+        }
         renderEngine.flip();
     }
 

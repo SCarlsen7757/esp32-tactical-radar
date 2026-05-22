@@ -26,22 +26,29 @@ public:
 
     // Rotating sweep line with a fading angular trail.
     // fadeTrailDeg: how many degrees behind the sweep the trail extends.
-    void drawSweepLine(float angleDeg, uint32_t color, float fadeTrailDeg = 80.0f);
+    // halfWidth: -1 = use LINE_HALF_WIDTH constant (thick, default);
+    //             0 = single 1px line (thin, used by WeatherMode).
+    void drawSweepLine(float angleDeg, uint32_t color,
+                       float fadeTrailDeg = 80.0f, int halfWidth = -1);
 
     // Filled circle blip with alpha dimming (0 = transparent, 255 = full).
     void drawBlip(int cx, int cy, int radius, uint32_t color, uint8_t alpha = 255);
 
     // Soft glow ring (layered circles) around a point.
-    void drawGlow(int cx, int cy, uint32_t color, uint8_t intensity, int maxRadius = 6);
+    void drawGlow(int cx, int cy, uint32_t color, uint8_t intensity, int maxRadius = 10);
 
     // Fading polyline trail (older points are more transparent).
     void drawTrail(const int16_t* xs, const int16_t* ys, int count, uint32_t color);
 
-    // Radar grid: concentric range rings + cross-hair.
-    void drawRadarGrid(uint32_t color, int ringSpacing = 40);
+    // Radar grid: concentric range rings + cross-hair + bearing ticks.
+    void drawRadarGrid(uint32_t color, int ringSpacing = 30);
 
-    // Thin ring overlay at the radar boundary.
+    // Thick ring overlay at the radar boundary (chunky bezel effect).
     void drawRadarRing(uint32_t color);
+
+    // WiFi status overlay drawn over the radar when not connected.
+    // ssid: the configured network name (may be empty/null).
+    void drawWifiOverlay(const char* ssid);
 
 private:
     LGFX        _display;

@@ -24,7 +24,7 @@ void DataFetcher::begin() {
     xTaskCreatePinnedToCore(
         _taskEntry,
         "DataFetcher",
-        12288,    // 12 KB stack — HTTPClient + ArduinoJson need headroom
+    16384,    // 16 KB stack — HTTPClient + ArduinoJson + onDataReady HTTP calls need headroom
         this,
         1,        // priority
         nullptr,
@@ -52,6 +52,9 @@ void DataFetcher::_fetchLoop() {
 }
 
 void DataFetcher::_doFetch(FetchDescriptor& desc) {
+    // Skip fetch if mode is not currently active (saves bandwidth + CPU)
+    if (!desc.target->isActive()) return;
+
     HTTPClient http;
     Serial.printf("[DataFetcher] GET %s\n", desc.url);
     if (!http.begin(desc.url)) {

@@ -5,46 +5,40 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 
-// One data point per forecast hour (up to MAX_WEATHER_POINTS).
-struct WeatherPoint {
-    float precipProbability;  // 0.0–1.0
-    float precipMm;           // mm
-    int   weatherCode;        // WMO weather code
-};
-
-// Renders hourly precipitation forecast as radar blips around the clock face.
-// Hour 0 (midnight) = north, progressing clockwise. Distance from centre
-// scales with precipitation probability. Colour shifts from sky-blue to red.
+// Renders live Doppler radar imagery from the Rain Viewer public API.
+// A 256×256 PNG tile is downloaded every 5 minutes and drawn centered on the
+// display, with range rings and a thin sweep line overlaid on top.
 class WeatherMode : public IRadarMode {
 public:
     WeatherMode(float lat, float lon);
     ~WeatherMode() override;
 
     void begin()                              override;
+    void end()                                override;
     void update(unsigned long nowMs)          override;
     void draw(RenderEngine& gfx)              override;
     void onDataReady(const JsonDocument& doc) override;
     const char* name() const                  override { return "Weather"; }
 
-    // Writes the Open-Meteo hourly forecast URL for the given location into buf.
+    // Returns the Rain Viewer weather-maps metadata JSON URL.
     static void buildUrl(float lat, float lon, char* buf, size_t len);
 
 private:
-    float         _lat, _lon;
-    float         _sweepAngle    = 0.0f;  // compass degrees, 0=north, +clockwise
-    unsigned long _lastUpdateMs  = 0;
+    static constexpr size_t MAX_PNG_SIZE = 65536;  // 64 KB — ample for 256×256 tile
 
-    WeatherPoint      _data[MAX_WEATHER_POINTS];
-    int               _dataCount = 0;
-    SemaphoreHandle_t _mutex     = nullptr;
+    float         _lat, _lon;
+    int           _tileX = 0, _tileY = 0;  // Slippy-map tile coords at zoom 6
+    float         _sweepAngle   = 0.0f;
+    unsigned long _lastUpdateMs = 0;
+
+    uint8_t*          _pngBuf      = nullptr;  // PSRAM; allocated in begin(), freed in end()
+    size_t            _pngSize     = 0;
+    bool              _hasRadarData = false;
+    SemaphoreHandle_t _mutex        = nullptr;
 
     // Colour palette
-    static constexpr uint32_t COLOR_PRIMARY = 0x00BFFF;  // deep sky blue
-    static constexpr uint32_t COLOR_DIM     = 0x003366;
-    static constexpr uint32_t COLOR_BG      = 0x000A14;
-    static constexpr uint32_t COLOR_GRID    = 0x001A2E;
-    static constexpr uint32_t COLOR_ALERT   = 0xFF2200;
-
-    void     _drawBlips(RenderEngine& gfx);
-    uint32_t _precipColor(float prob, float mm) const;
+    static constexpr uint32_t COLOR_PRIMARY = 0x00BFFF;  // deep sky blue (sweep)
+    static constexpr uint32_t COLOR_DIM     = 0x004488;
+    static constexpr uint32_t COLOR_BG      = 0x000000;
+    static constexpr uint32_t COLOR_GRID    = 0x005A78;
 };

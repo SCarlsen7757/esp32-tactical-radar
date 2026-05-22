@@ -58,9 +58,9 @@ private:
 
     // Colour palette — amber/orange on dark navy
     static constexpr uint32_t COLOR_PRIMARY  = 0xFFAA00;
-    static constexpr uint32_t COLOR_DIM      = 0x332200;
-    static constexpr uint32_t COLOR_BG       = 0x000510;
-    static constexpr uint32_t COLOR_GRID     = 0x001030;
+    static constexpr uint32_t COLOR_DIM      = 0x664400;
+    static constexpr uint32_t COLOR_BG       = 0x000000;
+    static constexpr uint32_t COLOR_GRID     = 0x804000;
     static constexpr uint32_t COLOR_ALERT    = 0xFF4400;
 
     void     _drawTargets(RenderEngine& gfx);
