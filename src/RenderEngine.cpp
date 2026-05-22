@@ -1,5 +1,6 @@
 #include "RenderEngine.h"
 #include <cmath>
+#include <cstdlib>
 
 // ── Color helper macros ───────────────────────────────────────────────────────
 #define _R8(c) (uint8_t)(((c) >> 16) & 0xFF)
@@ -82,8 +83,10 @@ void RenderEngine::drawSweepLine(float angleDeg, uint32_t color,
         uint8_t B = (uint8_t)(_B8(color) * a);
         uint32_t col = spr.color888(R, G, B);
 
-        // Place dots at regular intervals along the radial
-        for (int rr = TRAIL_DASH_START; rr <= r; rr += TRAIL_DASH_STEP) {
+        // Place dots at regular intervals along the radial.
+        // Random start offset breaks the comb-like alignment between adjacent lines.
+        int startR = TRAIL_DASH_START + (rand() % TRAIL_DASH_STEP);
+        for (int rr = startR; rr <= r; rr += TRAIL_DASH_STEP) {
             int px = cx + (int)(rr * s);
             int py = cy - (int)(rr * c);
             spr.fillCircle(px, py, dotR, col);
