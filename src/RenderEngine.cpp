@@ -11,14 +11,16 @@
 static const float DEG2RAD = M_PI / 180.0f;
 
 // ── Visual style constants (tune here) ───────────────────────────────────────
-static constexpr int SWEEP_WIDTH     = 6;   // half-width of leading-edge wedge (px)
-static constexpr int SWEEP_PEAK_ALPHA = 110; // leading-edge brightness cap (0-255); ~43%
-static constexpr int BLIP_RADIUS_MIN = 6;   // minimum blip fill radius (px)
-static constexpr int RING_THICKNESS  = 1;   // extra circles drawn per range ring
-static constexpr int TICK_LEN        = 16;  // bearing tick length inward from rim (px)
-static constexpr int TICK_WIDTH      = 3;   // bearing tick width (parallel lines, odd)
-static constexpr int TRAIL_DOT_R     = 3;   // trail step dot radius (px)
-static constexpr int LINE_HALF_WIDTH = 1;   // half-width for crosshair/sweep lines (±px)
+static constexpr int   SWEEP_WIDTH        = 6;    // half-width of leading-edge wedge (px)
+static constexpr int   SWEEP_PEAK_ALPHA   = 110;  // leading-edge brightness cap (0-255); ~43%
+static constexpr int   BLIP_RADIUS_MIN    = 6;    // minimum blip fill radius (px)
+static constexpr int   RING_THICKNESS     = 1;    // extra circles drawn per range ring
+static constexpr int   TICK_LEN           = 16;   // bearing tick length inward from rim (px)
+static constexpr int   TICK_WIDTH         = 3;    // bearing tick width (parallel lines, odd)
+static constexpr int   TRAIL_DOT_R        = 3;    // trail step dot radius (px)
+static constexpr int   LINE_HALF_WIDTH    = 1;    // half-width for crosshair/sweep lines (±px)
+static constexpr int   TRAIL_DASH_STEP    = 7;    // px between dot centres along each radial
+static constexpr int   TRAIL_DASH_START   = 6;    // px from centre before first dot (avoids clutter)
 
 // ── Public ────────────────────────────────────────────────────────────────────
 
@@ -60,10 +62,13 @@ void RenderEngine::drawSweepLine(float angleDeg, uint32_t color,
     // halfWidth=-1 → use full thick LINE_HALF_WIDTH; 0 → single 1px line
     const int hw   = (halfWidth < 0) ? LINE_HALF_WIDTH : halfWidth;
     const int sw   = (halfWidth < 0) ? SWEEP_WIDTH : 2;  // leading wedge half-width
+    // Dot radius for trail: 1px for thin mode, hw for thick mode
+    const int dotR = (hw <= 0) ? 1 : hw;
 
-    // Draw trail as parallel lines per step
+    // Draw trail: uniform 60 angular steps, each rendered as a dotted radial line.
+    // Dots add stippled texture to the fade without disturbing the sweep shape.
     const int STEPS = 60;
-    for (int i = 0; i <= STEPS; i++) {
+    for (int i = 0; i < STEPS; i++) {
         float t   = (float)i / STEPS;        // 0 = trail end, 1 = leading edge
         float a   = t * t * (SWEEP_PEAK_ALPHA / 255.0f);  // quadratic fade, capped at SWEEP_PEAK_ALPHA
         if (a < 0.08f) continue;   // skip steps too dim — avoids near-black overpainting on grid
@@ -77,15 +82,32 @@ void RenderEngine::drawSweepLine(float angleDeg, uint32_t color,
         uint8_t B = (uint8_t)(_B8(color) * a);
         uint32_t col = spr.color888(R, G, B);
 
-        int x2 = cx + (int)(r * s);
-        int y2 = cy - (int)(r * c);
+        // Place dots at regular intervals along the radial
+        for (int rr = TRAIL_DASH_START; rr <= r; rr += TRAIL_DASH_STEP) {
+            int px = cx + (int)(rr * s);
+            int py = cy - (int)(rr * c);
+            spr.fillCircle(px, py, dotR, col);
+        }
+    }
 
+    // Leading edge: solid line so the bright front stays crisp (not dotted)
+    {
+        float leadRad = angleDeg * DEG2RAD;
+        float ls = sinf(leadRad);
+        float lc = cosf(leadRad);
+        float a  = SWEEP_PEAK_ALPHA / 255.0f;
+        uint8_t R = (uint8_t)(_R8(color) * a);
+        uint8_t G = (uint8_t)(_G8(color) * a);
+        uint8_t B = (uint8_t)(_B8(color) * a);
+        uint32_t col = spr.color888(R, G, B);
+        int x2 = cx + (int)(r * ls);
+        int y2 = cy - (int)(r * lc);
         if (hw == 0) {
             spr.drawLine(cx, cy, x2, y2, col);
         } else {
             for (int w = -hw; w <= hw; w++) {
-                int ox = (int)roundf(w * c);
-                int oy = (int)roundf(w * s);
+                int ox = (int)roundf(w * lc);
+                int oy = (int)roundf(w * ls);
                 spr.drawLine(cx + ox, cy + oy, x2 + ox, y2 + oy, col);
             }
         }
