@@ -20,8 +20,10 @@ static constexpr int   TICK_LEN           = 16;   // bearing tick length inward 
 static constexpr int   TICK_WIDTH         = 3;    // bearing tick width (parallel lines, odd)
 static constexpr int   TRAIL_DOT_R        = 3;    // trail step dot radius (px)
 static constexpr int   LINE_HALF_WIDTH    = 1;    // half-width for crosshair/sweep lines (±px)
-static constexpr int   TRAIL_DASH_STEP    = 7;    // px between dot centres along each radial
-static constexpr int   TRAIL_DASH_START   = 6;    // px from centre before first dot (avoids clutter)
+static constexpr int   TRAIL_DASH_STEP     = 7;    // px between dot centres along each radial
+static constexpr int   TRAIL_DASH_START    = 6;    // px from centre before first dot (avoids clutter)
+static constexpr int   TRAIL_DASH_JITTER   = 3;    // max random start-offset for dot rows (px)
+static constexpr float TRAIL_TAIL_MIN_FRAC = 0.5f; // tail-end lines reach this fraction of full radius
 
 // ── Public ────────────────────────────────────────────────────────────────────
 
@@ -72,7 +74,8 @@ void RenderEngine::drawSweepLine(float angleDeg, uint32_t color,
     for (int i = 0; i < STEPS; i++) {
         float t   = (float)i / STEPS;        // 0 = trail end, 1 = leading edge
         float a   = t * t * (SWEEP_PEAK_ALPHA / 255.0f);  // quadratic fade, capped at SWEEP_PEAK_ALPHA
-        if (a < 0.08f) continue;   // skip steps too dim — avoids near-black overpainting on grid
+        if (a < 0.03f) continue;   // skip steps too dim — lower threshold gives a longer visible tail
+
         float deg = angleDeg - fadeTrailDeg * (1.0f - t);
         float rad = deg * DEG2RAD;
         float s   = sinf(rad);
@@ -83,10 +86,14 @@ void RenderEngine::drawSweepLine(float angleDeg, uint32_t color,
         uint8_t B = (uint8_t)(_B8(color) * a);
         uint32_t col = spr.color888(R, G, B);
 
+        // Taper radial length: tail steps are shorter, leading-edge steps reach full radius.
+        // This breaks the perfect-triangle outline of the sweep wedge.
+        int lineR = (int)(r * (TRAIL_TAIL_MIN_FRAC + (1.0f - TRAIL_TAIL_MIN_FRAC) * t));
+
         // Place dots at regular intervals along the radial.
-        // Random start offset breaks the comb-like alignment between adjacent lines.
-        int startR = TRAIL_DASH_START + (rand() % TRAIL_DASH_STEP);
-        for (int rr = startR; rr <= r; rr += TRAIL_DASH_STEP) {
+        // Small random start offset breaks comb-like alignment between adjacent lines.
+        int startR = TRAIL_DASH_START + (rand() % TRAIL_DASH_JITTER);
+        for (int rr = startR; rr <= lineR; rr += TRAIL_DASH_STEP) {
             int px = cx + (int)(rr * s);
             int py = cy - (int)(rr * c);
             spr.fillCircle(px, py, dotR, col);
