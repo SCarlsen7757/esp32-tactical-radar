@@ -6,6 +6,10 @@
 #include <cmath>
 #include <cstring>
 
+// Radar tile opacity (0 = invisible, 255 = full brightness).
+// Low value keeps no-rain areas near-black while still showing heavy rain.
+static constexpr uint8_t RADAR_PNG_OPACITY = 70;
+
 WeatherMode::WeatherMode(float lat, float lon) : _lat(lat), _lon(lon) {
     _mutex = xSemaphoreCreateMutex();
 
@@ -70,6 +74,17 @@ void WeatherMode::draw(RenderEngine& gfx) {
             // Center the 256×256 tile on the 240×240 display: offset = 120 - 128 = -8
             spr.drawPng(_pngBuf, _pngSize,
                         DISPLAY_CENTER_X - 128, DISPLAY_CENTER_Y - 128);
+
+            // Dim the entire tile in-place so no-rain areas stay near-black.
+            // Scales both bytes of each RGB565 pixel uniformly — byte-order safe.
+            uint16_t* buf = (uint16_t*)spr.getBuffer();
+            const uint32_t f = RADAR_PNG_OPACITY;
+            for (int i = 0, n = DISPLAY_WIDTH * DISPLAY_HEIGHT; i < n; ++i) {
+                uint16_t c = buf[i];
+                uint8_t hi = (uint8_t)((c >> 8)   * f >> 8);
+                uint8_t lo = (uint8_t)((c & 0xFF) * f >> 8);
+                buf[i] = ((uint16_t)hi << 8) | lo;
+            }
         }
         xSemaphoreGive(_mutex);
     }
